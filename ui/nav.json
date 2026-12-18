@@ -21,7 +21,7 @@
         "dialog": "/dashboards/new"
       },
       "order": 60,
-      "signedIn": true
+      "writes": true
     }
   ]
 }

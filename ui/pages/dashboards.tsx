@@ -1,7 +1,7 @@
 import { Badge, Box, Button, Text } from '@mantine/core';
 import { CardGrid, EmptyState, EntityCard, EntityDetailHeader, ListFilterInput, PageLoader } from '@ein/ui/components';
 import { useCommand, useNodeEvents, useUrlParam } from '@ein/ui/hooks';
-import { isAuthenticated, onOutsideEdit, openDialog } from '@ein/ui/signals';
+import { mayWrite, onOutsideEdit, openDialog } from '@ein/ui/signals';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { DashboardSummary } from '../../lib/api.ts';
@@ -28,7 +28,7 @@ export default function DashboardsPage() {
 
   const words = text.trim().toLowerCase();
   const shown = (listing.data ?? []).filter((each) => !words || each.name.toLowerCase().includes(words) || each.description?.toLowerCase().includes(words));
-  const create = isAuthenticated.value ? () => openDialog('/dashboards/new') : undefined;
+  const create = mayWrite.value ? () => openDialog('/dashboards/new') : undefined;
 
   return (
     <Box>
