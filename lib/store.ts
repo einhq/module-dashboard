@@ -7,13 +7,13 @@
  * hand is read for what is well-formed in it, and what is not is reported rather than refused.
  *
  * Who may see and change a dashboard is its own access: it starts out shared as the person making
- * it shares new things, as an album does, and the sharing dialog changes it. Every read and write
+ * it shares new things, as an album does, and the access dialog changes it. Every read and write
  * here is made with the caller's access, and nothing here checks it.
  */
 
 import { basename } from '@std/path';
 import { parse, stringify } from '@std/yaml';
-import { applySharePreference, type Command, type Node, type NodeAttrs, NodeNotFoundError, readSettings, resolveDefaultOwnership, shq, verifyAccess } from '@ein/client';
+import { applyAccessPreference, type Command, type Node, type NodeAttrs, NodeNotFoundError, readSettings, resolveDefaultOwnership, shq, verifyAccess } from '@ein/client';
 import type { CardSize, CardValue, DashboardColor, DashboardLook, DashboardSummary, PlacedCard, WallSettings } from './api.ts';
 import { COLUMN_CHOICES, DEFAULT_COLUMNS, fitSize, pack } from './layout.ts';
 
@@ -205,23 +205,23 @@ export const newCardId = (cards: PlacedCard[]): string => {
 
 /**
  * Make an empty dashboard titled `title`, shared as the person making it shares new things unless
- * `share` says otherwise (`default`, `private`, `shared`, `everyone`), as `album create` does.
+ * `access` says otherwise (`default`, `private`, `shared`, `everyone`), as `album create` does.
  */
 export const createDashboard = async (
   cmd: Command,
   title: string,
-  opts: { color?: DashboardColor; description?: string; columns?: number; share?: string },
+  opts: { color?: DashboardColor; description?: string; columns?: number; access?: string },
 ): Promise<string> => {
   const name = `${checkTitle(title)}${EXTENSION}`;
   const path = `${DASHBOARDS_ROOT}/${name}`;
   if (await cmd.sys.vfs.exists(cmd.access, path)) throw new DashboardError(`there is a dashboard called ${titleOf(path)} already`);
   const text = renderDashboard({ columns: opts.columns ?? DEFAULT_COLUMNS, look: 'cards', wall: {}, cards: [] });
 
-  // Ownership comes from the system default, narrowed or widened by `share`, or by this person's
+  // Ownership comes from the system default, narrowed or widened by `access`, or by this person's
   // own preference, read from the settings files as album create reads them.
   const ownership = await resolveDefaultOwnership(cmd, cmd.access);
-  const preference = opts.share === undefined || opts.share === 'default' ? (await readSettings(cmd, cmd.access)).CFG_USER_DEFAULT_SHARE : opts.share;
-  const mode = applySharePreference(ownership.mode, preference);
+  const preference = opts.access === undefined || opts.access === 'default' ? (await readSettings(cmd, cmd.access)).CFG_USER_DEFAULT_ACCESS : opts.access;
+  const mode = applyAccessPreference(ownership.mode, preference);
   await cmd.sys.vfs.create<DashboardAttrs>(cmd.access, 'file', DASHBOARDS_ROOT, name, {
     props: { gid: cmd.access.gid, mode, tier: 'db' },
     attrs: {
@@ -235,7 +235,7 @@ export const createDashboard = async (
   await writeText(cmd, path, text);
   // A private dashboard stays its maker's, as made: the default owner would take it from them.
   if (preference !== 'private') {
-    const result = await cmd.execute(`share-set ${shq(path)} --default-owner --no-recursive${preference === 'everyone' ? ' -m g:users:rx' : ''}`);
+    const result = await cmd.execute(`access-set ${shq(path)} --default-owner --no-recursive${preference === 'everyone' ? ' -m g:users:rx' : ''}`);
     if (result.code !== 0) throw new DashboardError(result.stderr.trim() || 'the default sharing could not be applied');
   }
   return path;

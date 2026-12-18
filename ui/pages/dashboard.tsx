@@ -29,7 +29,7 @@ const SIZES: { label: string; size: CardSize }[] = [
  * `/dashboards/<title>`: a dashboard as a page — its band in its colour over the hat field, then its
  * cards, in the `hats` look pieces of the tiling to the page's edges — with Edit to arrange them, as
  * cards apart whatever the look (drag a grip, drag a corner or pick a size, open a card's settings, take it off,
- * add another), Full screen for its wall, Share, and the rest under ⋮. It follows its file, so an
+ * add another), Full screen for its wall, Access, and the rest under ⋮. It follows its file, so an
  * edit made elsewhere shows here at once. A visitor holding a link to it is shown the wall.
  */
 export default function DashboardPage() {
@@ -165,7 +165,7 @@ export default function DashboardPage() {
         pattern={dashboard.color as HatPattern}
         flowContent
         actions={{
-          ...(dashboard.canEdit ? { share: path, trash: { path, name: dashboard.name, leaveTo: '/dashboards' } } : {}),
+          ...(dashboard.canEdit ? { access: path, trash: { path, name: dashboard.name, leaveTo: '/dashboards' } } : {}),
           // Its wall on a screen, drawn there as whoever gave it.
           nearby: { path: wallRoute(name), title: dashboard.name, kind: 'Dashboard' },
           items: [

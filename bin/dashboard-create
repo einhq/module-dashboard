@@ -7,23 +7,23 @@ import { COLUMN_CHOICES } from '@dashboard/layout';
 import { accountNames } from '@dashboard/show';
 import { COLORS, createDashboard, DashboardError, fail, readDashboard, summarize } from '@dashboard/store';
 
-const SHARES = ['default', 'private', 'shared', 'everyone'];
+const ACCESS_CHOICES = ['default', 'private', 'shared', 'everyone'];
 
 const dashboardCreate = async (cmd: Command): CmdReturn => {
   const unknown: string[] = [];
-  const flags = parseArgs(cmd.args, { string: ['color', 'description', 'columns', 'share'], unknown: collectUnknownFlags(unknown) });
+  const flags = parseArgs(cmd.args, { string: ['color', 'description', 'columns', 'access'], unknown: collectUnknownFlags(unknown) });
   if (await reportUnknownFlags(cmd, unknown)) return 1;
   try {
     const title = flags._.map(String).join(' ');
     if (flags.color !== undefined && !COLORS.includes(flags.color as DashboardColor)) throw new DashboardError(`--color is one of ${COLORS.join(', ')}`);
     const columns = flags.columns === undefined ? undefined : Number(flags.columns);
     if (columns !== undefined && !(COLUMN_CHOICES as readonly number[]).includes(columns)) throw new DashboardError(`--columns is one of ${COLUMN_CHOICES.join(', ')}`);
-    if (flags.share !== undefined && !SHARES.includes(flags.share)) throw new DashboardError(`--share is one of ${SHARES.join(', ')}`);
+    if (flags.access !== undefined && !ACCESS_CHOICES.includes(flags.access)) throw new DashboardError(`--access is one of ${ACCESS_CHOICES.join(', ')}`);
     const path = await createDashboard(cmd, title, {
       color: flags.color as DashboardColor | undefined,
       description: flags.description || undefined,
       columns,
-      share: flags.share,
+      access: flags.access,
     });
     const { node, file } = await readDashboard(cmd, path);
     const made = summarize(cmd, path, node, file, () => 'gray', (await accountNames(cmd)).get(node.props.uid));
@@ -44,9 +44,9 @@ dashboardCreate.spec = {
     { name: 'color', type: 'string' as const, description: `the colour its page and wall are drawn in: ${COLORS.join(', ')} (default mixed)` },
     { name: 'description', type: 'string' as const, description: 'a line about it, under its title' },
     { name: 'columns', type: 'string' as const, description: `cells across: ${COLUMN_CHOICES.join(', ')} (default 12)` },
-    { name: 'share', type: 'string' as const, description: 'default (as you share new things), private, shared or everyone' },
+    { name: 'access', type: 'string' as const, description: 'who has access to it: default (as you share new things), private, shared or everyone' },
   ],
-  examples: ['dashboard-create Kitchen', "dashboard-create 'Living room' --color device --share private"],
+  examples: ['dashboard-create Kitchen', "dashboard-create 'Living room' --color device --access private"],
   returns: 'The new dashboard, as dashboards lists it.',
 };
 

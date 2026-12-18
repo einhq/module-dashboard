@@ -132,7 +132,7 @@ Deno.test({ name: 'dashboards', sanitizeResources: false, sanitizeOps: false }, 
     });
 
     await t.step('someone else sees a dashboard only as it is shared with them', async () => {
-      await anna.execString('dashboard-create Secret --share private');
+      await anna.execString('dashboard-create Secret --access private');
       const seen = (await bo.execJson<DashboardSummary[]>('dashboards')).map((each) => each.name);
       assertEquals(seen.includes('Secret'), false);
       assertEquals((await bo.exec('dashboard-show Secret')).success, false);
