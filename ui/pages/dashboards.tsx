@@ -3,7 +3,6 @@ import { CardGrid, EmptyState, EntityCard, EntityDetailHeader, ListFilterInput, 
 import { useCommand, useNodeEvents, useUrlParam } from '@ein/ui/hooks';
 import { mayWrite, onOutsideEdit, openDialog } from '@ein/ui/signals';
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import type { DashboardSummary } from '../../lib/api.ts';
 import { Miniature } from '../components/Miniature.tsx';
 import { dashboardRoute } from '../look.ts';
@@ -20,7 +19,6 @@ const cardsText = (count: number): string => count === 0 ? 'No cards yet' : coun
  * made, changed or removed.
  */
 export default function DashboardsPage() {
-  const navigate = useNavigate();
   const [text, setText] = useUrlParam('q');
   const listing = useCommand<DashboardSummary[]>('dashboards');
   useEffect(() => onOutsideEdit(() => void listing.refetch()), [listing.refetch]);
@@ -49,7 +47,7 @@ export default function DashboardsPage() {
                   title={each.name}
                   description={each.description}
                   coverArt={<Miniature dashboard={each} />}
-                  onClick={() => navigate(dashboardRoute(each.name))}
+                  href={dashboardRoute(each.name)}
                   hoverText={each.path}
                   badges={
                     <>
