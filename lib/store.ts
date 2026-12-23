@@ -149,6 +149,9 @@ const parseDashboard = (text: string): DashboardFile => {
   return { columns, look, wall, cards, problems };
 };
 
+/** How a dashboard's YAML is laid out: a line for each of a card's fields, its size and its values inline. */
+export const LAYOUT_YAML = { flowLevel: 3 };
+
 /** A dashboard's layout as its file holds it; the usual look goes without saying. */
 const renderDashboard = ({ columns, look, wall, cards }: Omit<DashboardFile, 'problems'>): string =>
   stringify({
@@ -162,7 +165,7 @@ const renderDashboard = ({ columns, look, wall, cards }: Omit<DashboardFile, 'pr
       ...(title !== undefined ? { title } : {}),
       ...(values && Object.keys(values).length > 0 ? { with: values } : {}),
     })),
-  }, { flowLevel: 3 });
+  }, LAYOUT_YAML);
 
 const readText = async (cmd: Command, path: string): Promise<string> => {
   const handle = await cmd.sys.vfs.open(cmd.access, path, { mode: 'r' });
@@ -173,25 +176,32 @@ const readText = async (cmd: Command, path: string): Promise<string> => {
   }
 };
 
-const writeText = async (cmd: Command, path: string, text: string): Promise<void> => {
-  const handle = await cmd.sys.vfs.open(cmd.access, path, { mode: 'w' });
-  try {
-    await handle.write(new TextEncoder().encode(text));
-  } finally {
-    await handle.close();
-  }
+/** The dashboard's node at `path`; a `DashboardError` when what is there is none. */
+const dashboardNode = async (cmd: Command, path: string): Promise<Node<DashboardAttrs>> => {
+  const node = await cmd.sys.vfs.get<DashboardAttrs>(cmd.access, path);
+  if (!isDashboardEntry(basename(path), node) || !path.startsWith(`${DASHBOARDS_ROOT}/`)) throw new DashboardError(`${path} is not a dashboard`);
+  return node;
 };
 
 /** A dashboard's node and its file as read. */
 export const readDashboard = async (cmd: Command, path: string): Promise<{ node: Node<DashboardAttrs>; file: DashboardFile }> => {
-  const node = await cmd.sys.vfs.get<DashboardAttrs>(cmd.access, path);
-  if (!isDashboardEntry(basename(path), node) || !path.startsWith(`${DASHBOARDS_ROOT}/`)) throw new DashboardError(`${path} is not a dashboard`);
+  const node = await dashboardNode(cmd, path);
   return { node, file: parseDashboard(await readText(cmd, path)) };
 };
 
-/** Write a dashboard's layout back to its file. */
-export const writeDashboard = async (cmd: Command, path: string, file: Omit<DashboardFile, 'problems'>): Promise<void> => {
-  await writeText(cmd, path, renderDashboard(file));
+/**
+ * Change a dashboard's layout: `change` is given its file as it is once every change before this
+ * one is written, and alters it. Answers what `change` does; what it throws leaves the file as it was.
+ */
+export const changeDashboard = async <T>(cmd: Command, path: string, change: (file: DashboardFile) => T): Promise<T> => {
+  await dashboardNode(cmd, path);
+  let answer: T;
+  await cmd.sys.vfs.rewrite(cmd.access, path, (text) => {
+    const file = parseDashboard(text);
+    answer = change(file);
+    return renderDashboard(file);
+  });
+  return answer!;
 };
 
 /** A new card's id: four letters and digits no card of the dashboard has. */
@@ -232,7 +242,7 @@ export const createDashboard = async (
       ...(opts.description ? { description: opts.description } : {}),
     },
   });
-  await writeText(cmd, path, text);
+  await cmd.sys.vfs.rewrite(cmd.access, path, () => text);
   // A private dashboard stays its maker's, as made: the default owner would take it from them.
   if (preference !== 'private') {
     const result = await cmd.execute(`access-set ${shq(path)} --default-owner --no-recursive${preference === 'everyone' ? ' -m g:users:rx' : ''}`);

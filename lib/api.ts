@@ -103,6 +103,9 @@ export type Dashboard = DashboardSummary & {
   problems: string[];
 };
 
+/** `renamed-dashboard`: the paths of the dashboards whose cards were set to a renamed home's new path. */
+export type DashboardsRenamed = { dashboards: string[] };
+
 /**
  * A card a module offers, as `dashboard-cards` lists them: the module's
  * `etc/dashboard.d/cards.json` entry with its id.

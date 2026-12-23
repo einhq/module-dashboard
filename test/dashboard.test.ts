@@ -118,6 +118,30 @@ Deno.test({ name: 'dashboards', sanitizeResources: false, sanitizeOps: false }, 
       assertEquals([copy.name, copy.look, copy.tiles.length], ['Hall', 'hats', 1]);
     });
 
+    await t.step('changes made to one dashboard at the same moment are all kept', async () => {
+      await anna.execString('dashboard-create Porch');
+      const shells: ShellClient[] = [];
+      while (shells.length < 6) shells.push(await signIn('anna'));
+      const added = (await Promise.all(shells.map(async (shell, at) => {
+        const ids: string[] = [];
+        for (let n = 0; n < 3; n++) ids.push((await shell.execJson<ShownCard>(`dashboard-card-add Porch dashboard.note --with text=${at}-${n}`)).id);
+        return ids;
+      }))).flat();
+      const porch = await anna.execJson<Dashboard>('dashboard-show Porch');
+      assertEquals(porch.cards.map((card) => card.id).sort(), added.sort());
+
+      const [note] = porch.cards;
+      await Promise.all([
+        shells[0].execJson('dashboard-set Porch --look hats'),
+        shells[1].execJson('dashboard-set Porch --effects light'),
+        shells[2].execJson(`dashboard-card-set Porch ${note.id} --title Gate`),
+        shells[3].execString(`dashboard-card-remove Porch ${porch.cards[1].id}`),
+      ]);
+      const changed = await anna.execJson<Dashboard>('dashboard-show Porch');
+      assertEquals([changed.look, changed.wall.effects, changed.cards[0].title, changed.cards.length], ['hats', 'light', 'Gate', added.length - 1]);
+      await anna.execString('rm /archive/dashboards/Porch.yaml');
+    });
+
     await t.step("a file edited by hand is read for what is well-formed, and a gone module's card says so", async () => {
       await anna.execString(
         `printf 'columns: 7\\nlook: puzzle\\ncards:\\n  - id: a1\\n    card: gone.thing\\n    size: [2, 2]\\n  - id: a2\\n    card: dashboard.note\\n    size: [3, 2]\\n  - nonsense\\n' > /archive/dashboards/Hall.yaml`,

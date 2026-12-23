@@ -7,7 +7,7 @@ import { readCatalog } from '@dashboard/catalog';
 import { changedValues, checkSize, parseSize } from '@dashboard/edit';
 import { fitSize } from '@dashboard/layout';
 import { offersById, shownCard } from '@dashboard/show';
-import { DashboardError, dashboardPath, fail, readDashboard, writeDashboard } from '@dashboard/store';
+import { changeDashboard, DashboardError, dashboardPath, fail } from '@dashboard/store';
 
 const dashboardCardSet = async (cmd: Command): CmdReturn => {
   const unknown: string[] = [];
@@ -25,31 +25,32 @@ const dashboardCardSet = async (cmd: Command): CmdReturn => {
       throw new DashboardError('give one of --title, --no-title and --card-title');
     }
     const path = dashboardPath(ref);
-    const { file } = await readDashboard(cmd, path);
-    const at = file.cards.findIndex((card) => card.id === id);
-    if (at === -1) throw new DashboardError(`${path} has no card ${id}`);
-    const card = { ...file.cards[at] };
     const offers = offersById((await readCatalog(cmd)).offers);
-    const offer = offers.get(card.card);
+    const card = await changeDashboard(cmd, path, (file) => {
+      const at = file.cards.findIndex((card) => card.id === id);
+      if (at === -1) throw new DashboardError(`${path} has no card ${id}`);
+      const card = { ...file.cards[at] };
+      const offer = offers.get(card.card);
 
-    if (flags.size) card.size = fitSize(offer ? checkSize(offer, parseSize(flags.size)) : parseSize(flags.size), file.columns);
-    if (flags.title !== undefined) card.title = flags.title;
-    if (flags['no-title']) card.title = false;
-    if (flags['card-title']) delete card.title;
-    const given = (flags.with as string[] | undefined)?.map(String) ?? [];
-    const without = (flags.without as string[] | undefined)?.map(String) ?? [];
-    if (given.length > 0 || without.length > 0) {
-      if (!offer) throw new DashboardError(`no module offers ${card.card} now, so what it shows cannot be checked`);
-      const values = changedValues(offer, card.with ?? {}, given, without);
-      if (Object.keys(values).length > 0) card.with = values;
-      else delete card.with;
-    }
+      if (flags.size) card.size = fitSize(offer ? checkSize(offer, parseSize(flags.size)) : parseSize(flags.size), file.columns);
+      if (flags.title !== undefined) card.title = flags.title;
+      if (flags['no-title']) card.title = false;
+      if (flags['card-title']) delete card.title;
+      const given = (flags.with as string[] | undefined)?.map(String) ?? [];
+      const without = (flags.without as string[] | undefined)?.map(String) ?? [];
+      if (given.length > 0 || without.length > 0) {
+        if (!offer) throw new DashboardError(`no module offers ${card.card} now, so what it shows cannot be checked`);
+        const values = changedValues(offer, card.with ?? {}, given, without);
+        if (Object.keys(values).length > 0) card.with = values;
+        else delete card.with;
+      }
 
-    file.cards.splice(at, 1);
-    const to = flags.to === undefined ? at : Number(flags.to);
-    if (!Number.isInteger(to) || to < 0) throw new DashboardError('--to is a place on the dashboard, from 0');
-    file.cards.splice(Math.min(to, file.cards.length), 0, card);
-    await writeDashboard(cmd, path, file);
+      file.cards.splice(at, 1);
+      const to = flags.to === undefined ? at : Number(flags.to);
+      if (!Number.isInteger(to) || to < 0) throw new DashboardError('--to is a place on the dashboard, from 0');
+      file.cards.splice(Math.min(to, file.cards.length), 0, card);
+      return card;
+    });
 
     const shown = shownCard(card, offers);
     if (cmd.json) await cmd.writeJSON(shown satisfies ShownCard);

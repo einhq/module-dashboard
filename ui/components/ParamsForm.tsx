@@ -108,12 +108,14 @@ function ParamField({ name, param, required, values, onChange }: {
           onChange={(next) => onChange(next.length ? next : undefined)}
           limit={SHOWN}
           searchable
+          nothingFoundMessage='Nothing matches'
           clearable
           placeholder={loading ? 'Reading…' : undefined}
         />
       );
     }
-    return <TagsInput {...common} value={list} onChange={(next) => onChange(next.length ? next : undefined)} />;
+    // Nothing is ever suggested, and an open list, though empty, would take Escape from what the box is in.
+    return <TagsInput {...common} dropdownOpened={false} value={list} onChange={(next) => onChange(next.length ? next : undefined)} />;
   }
   if (param.type === 'number' || param.type === 'integer') {
     return (
@@ -144,7 +146,18 @@ function ParamField({ name, param, required, values, onChange }: {
     );
   }
   if (param.format === 'timezone') {
-    return <Select {...common} data={ZONES} value={text || null} onChange={(next) => onChange(next ?? undefined)} searchable clearable placeholder='The screen’s own' />;
+    return (
+      <Select
+        {...common}
+        data={ZONES}
+        value={text || null}
+        onChange={(next) => onChange(next ?? undefined)}
+        searchable
+        clearable
+        nothingFoundMessage='Nothing matches'
+        placeholder='The screen’s own'
+      />
+    );
   }
   if (param.format === 'position') {
     return (

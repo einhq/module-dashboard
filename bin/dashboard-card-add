@@ -7,7 +7,7 @@ import { readCatalog } from '@dashboard/catalog';
 import { changedValues, checkSize, parseSize } from '@dashboard/edit';
 import { fitSize } from '@dashboard/layout';
 import { offersById, shownCard } from '@dashboard/show';
-import { DashboardError, dashboardPath, fail, newCardId, readDashboard, writeDashboard } from '@dashboard/store';
+import { changeDashboard, DashboardError, dashboardPath, fail, newCardId } from '@dashboard/store';
 
 const dashboardCardAdd = async (cmd: Command): CmdReturn => {
   const unknown: string[] = [];
@@ -27,20 +27,21 @@ const dashboardCardAdd = async (cmd: Command): CmdReturn => {
     if (!offer) throw new DashboardError(`no module offers ${cardId}; dashboard-cards lists the cards there are`);
 
     const path = dashboardPath(ref);
-    const { file } = await readDashboard(cmd, path);
-    const card: PlacedCard = {
-      id: newCardId(file.cards),
-      card: offer.id,
-      size: fitSize(checkSize(offer, flags.size ? parseSize(flags.size) : offer.size), file.columns),
-      ...(flags['no-title'] ? { title: false as const } : flags.title ? { title: flags.title } : {}),
-    };
+    const size = checkSize(offer, flags.size ? parseSize(flags.size) : offer.size);
     const values = changedValues(offer, {}, (flags.with as string[] | undefined)?.map(String) ?? []);
-    if (Object.keys(values).length > 0) card.with = values;
-
-    const at = flags.at === undefined ? file.cards.length : Number(flags.at);
-    if (!Number.isInteger(at) || at < 0) throw new DashboardError('--at is a place on the dashboard, from 0');
-    file.cards.splice(Math.min(at, file.cards.length), 0, card);
-    await writeDashboard(cmd, path, file);
+    const at = flags.at === undefined ? undefined : Number(flags.at);
+    if (at !== undefined && (!Number.isInteger(at) || at < 0)) throw new DashboardError('--at is a place on the dashboard, from 0');
+    const card = await changeDashboard(cmd, path, (file): PlacedCard => {
+      const added: PlacedCard = {
+        id: newCardId(file.cards),
+        card: offer.id,
+        size: fitSize(size, file.columns),
+        ...(flags['no-title'] ? { title: false as const } : flags.title ? { title: flags.title } : {}),
+        ...(Object.keys(values).length > 0 ? { with: values } : {}),
+      };
+      file.cards.splice(Math.min(at ?? file.cards.length, file.cards.length), 0, added);
+      return added;
+    });
 
     const shown = shownCard(card, offers);
     if (cmd.json) await cmd.writeJSON(shown satisfies ShownCard);

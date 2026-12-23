@@ -9,6 +9,7 @@
     "@dashboard/catalog": "./lib/catalog.ts",
     "@dashboard/edit": "./lib/edit.ts",
     "@dashboard/layout": "./lib/layout.ts",
+    "@dashboard/renamed": "./lib/renamed.ts",
     "@dashboard/show": "./lib/show.ts",
     "@dashboard/store": "./lib/store.ts",
     "@ein/ui/components": "../../src/builtin/ui/src/client/components/mod.ts",

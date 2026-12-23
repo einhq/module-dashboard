@@ -6,7 +6,19 @@ import type { Dashboard, DashboardColor, DashboardLook } from '@dashboard/api';
 import { readCatalog } from '@dashboard/catalog';
 import { COLUMN_CHOICES, fitSize } from '@dashboard/layout';
 import { accountNames, offersById, showDashboard } from '@dashboard/show';
-import { checkTitle, COLORS, DashboardError, dashboardPath, DASHBOARDS_ROOT, fail, LOOKS, readDashboard, titleOf, writeDashboard } from '@dashboard/store';
+import {
+  changeDashboard,
+  checkTitle,
+  COLORS,
+  DashboardError,
+  type DashboardFile,
+  dashboardPath,
+  DASHBOARDS_ROOT,
+  fail,
+  LOOKS,
+  readDashboard,
+  titleOf,
+} from '@dashboard/store';
 
 const DIM = /^(\d{2}:\d{2})-(\d{2}:\d{2})(?:@(0?\.\d+|1(?:\.0+)?))?$/;
 
@@ -22,7 +34,7 @@ const dashboardSet = async (cmd: Command): CmdReturn => {
     const ref = flags._[0] as string | undefined;
     if (!ref) throw new DashboardError('which dashboard? Give its title or path');
     let path = dashboardPath(ref);
-    const { file } = await readDashboard(cmd, path);
+    const changes: ((file: DashboardFile) => void)[] = [];
 
     const attrs: Record<string, unknown> = {};
     if (flags.color !== undefined) {
@@ -31,38 +43,35 @@ const dashboardSet = async (cmd: Command): CmdReturn => {
     }
     if (flags.description !== undefined) attrs.description = flags.description || undefined;
 
-    let layoutChanged = false;
     if (flags.columns !== undefined) {
       const columns = Number(flags.columns);
       if (!(COLUMN_CHOICES as readonly number[]).includes(columns)) throw new DashboardError(`--columns is one of ${COLUMN_CHOICES.join(', ')}`);
-      file.columns = columns;
-      file.cards = file.cards.map((card) => ({ ...card, size: fitSize(card.size, columns) }));
-      layoutChanged = true;
+      changes.push((file) => {
+        file.columns = columns;
+        file.cards = file.cards.map((card) => ({ ...card, size: fitSize(card.size, columns) }));
+      });
     }
     if (flags.look !== undefined) {
       if (!LOOKS.includes(flags.look as DashboardLook)) throw new DashboardError(`--look is ${LOOKS.join(' or ')}`);
-      file.look = flags.look as DashboardLook;
-      layoutChanged = true;
+      const look = flags.look as DashboardLook;
+      changes.push((file) => file.look = look);
     }
     if (flags.effects !== undefined) {
       if (flags.effects !== 'full' && flags.effects !== 'light') throw new DashboardError('--effects is full or light');
-      file.wall = { ...file.wall, effects: flags.effects };
-      layoutChanged = true;
+      const effects = flags.effects;
+      changes.push((file) => file.wall.effects = effects);
     }
     if (flags.dim !== undefined && flags['no-dim']) throw new DashboardError('--dim and --no-dim say opposite things');
     if (flags.dim !== undefined) {
       const match = DIM.exec(flags.dim);
       if (!match) throw new DashboardError('--dim is HH:MM-HH:MM, and @level to dim to, such as 22:30-06:30@0.3');
-      file.wall = { ...file.wall, dim: { from: match[1], to: match[2], level: match[3] ? Number(match[3]) : 0.35 } };
-      layoutChanged = true;
+      const dim = { from: match[1], to: match[2], level: match[3] ? Number(match[3]) : 0.35 };
+      changes.push((file) => file.wall.dim = dim);
     }
-    if (flags['no-dim']) {
-      const { dim: _dim, ...rest } = file.wall;
-      file.wall = rest;
-      layoutChanged = true;
-    }
+    if (flags['no-dim']) changes.push((file) => delete file.wall.dim);
 
-    if (layoutChanged) await writeDashboard(cmd, path, file);
+    if (changes.length > 0) await changeDashboard(cmd, path, (file) => changes.forEach((change) => change(file)));
+    else await readDashboard(cmd, path);
     if (Object.keys(attrs).length > 0) await cmd.sys.vfs.update(cmd.access, path, { attrs });
     if (flags.title !== undefined && checkTitle(flags.title) !== titleOf(path)) {
       const to = `${DASHBOARDS_ROOT}/${checkTitle(flags.title)}.yaml`;

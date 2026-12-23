@@ -5,7 +5,7 @@ import { collectUnknownFlags, parseArgs, reportUnknownFlags } from '@ein/client'
 import type { DashboardSummary } from '@dashboard/api';
 import { readCatalog } from '@dashboard/catalog';
 import { accountNames, offersById } from '@dashboard/show';
-import { createDashboard, DashboardError, dashboardPath, fail, readDashboard, summarize, writeDashboard } from '@dashboard/store';
+import { changeDashboard, createDashboard, DashboardError, dashboardPath, fail, readDashboard, summarize } from '@dashboard/store';
 
 const dashboardCopy = async (cmd: Command): CmdReturn => {
   const unknown: string[] = [];
@@ -20,7 +20,7 @@ const dashboardCopy = async (cmd: Command): CmdReturn => {
       description: source.node.attrs.description,
       columns: source.file.columns,
     });
-    await writeDashboard(cmd, path, source.file);
+    await changeDashboard(cmd, path, (file) => Object.assign(file, source.file));
     const { node, file } = await readDashboard(cmd, path);
     const offers = offersById((await readCatalog(cmd)).offers);
     const made = summarize(cmd, path, node, file, (card) => offers.get(card.card)?.color ?? 'gray', (await accountNames(cmd)).get(node.props.uid));

@@ -1,0 +1,37 @@
+#!ts
+/** renamed-dashboard — a renamed account's or group's home in the cards that show something in it; what core's user-rename and group-rename run. */
+import type { CmdReturn, Command } from '@ein/client';
+import type { DashboardsRenamed } from '@dashboard/api';
+import { renameInDashboards } from '@dashboard/renamed';
+import { DashboardError, fail } from '@dashboard/store';
+
+const renamedDashboard = async (cmd: Command): CmdReturn => {
+  const [kind, from, to] = cmd.args;
+  try {
+    if ((kind !== 'user' && kind !== 'group') || !from || !to) throw new DashboardError('give user or group, the old name and the new one');
+    const renamed = await renameInDashboards(cmd, kind, from, to);
+    if (cmd.json) await cmd.writeJSON(renamed satisfies DashboardsRenamed);
+    else for (const path of renamed.dashboards) await cmd.writeLn(path);
+    return 0;
+  } catch (error) {
+    return await fail(cmd, 'renamed-dashboard', error);
+  }
+};
+
+renamedDashboard.spec = {
+  name: 'renamed-dashboard',
+  admin: true,
+  effect: 'write' as const,
+  description:
+    "Have the cards on everyone's dashboards that show something in an account's or a group's home, such as a todo list, find it under the home's new name. user-rename and group-rename run it; run it yourself when one warned that a dashboard still has the old name, or for a home renamed before",
+  args: [
+    { name: 'kind', type: 'string' as const, description: 'user or group, what was renamed' },
+    { name: 'from', type: 'string' as const, description: 'the old name' },
+    { name: 'to', type: 'string' as const, description: 'the new name' },
+  ],
+  flags: [],
+  examples: ['renamed-dashboard group friends neighbours'],
+  returns: 'dashboards, the paths of those that were changed.',
+};
+
+export default renamedDashboard;
