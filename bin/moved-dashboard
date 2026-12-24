@@ -1,0 +1,34 @@
+#!ts
+/** moved-dashboard — the new paths of moved nodes in the cards that show them; what core's path-moved runs. */
+import { type CmdReturn, type Command, readPathMoves } from '@ein/client';
+import type { DashboardsRenamed } from '@dashboard/api';
+import { moveInDashboards } from '@dashboard/renamed';
+import { fail } from '@dashboard/store';
+
+const movedDashboard = async (cmd: Command): CmdReturn => {
+  try {
+    const moved = await moveInDashboards(cmd, await readPathMoves(cmd));
+    if (cmd.json) await cmd.writeJSON(moved satisfies DashboardsRenamed);
+    else for (const path of moved.dashboards) await cmd.writeLn(path);
+    return 0;
+  } catch (error) {
+    return await fail(cmd, 'moved-dashboard', error);
+  }
+};
+
+movedDashboard.spec = {
+  name: 'moved-dashboard',
+  admin: true,
+  effect: 'write' as const,
+  description:
+    "Have the cards on everyone's dashboards that show something that was moved, such as an album with a new name or a picture in it, find it at its new path. EiN runs it after every move; run it yourself for something moved before it did. A card whose path still leads somewhere is left as it is",
+  args: [
+    { name: 'from', type: 'string' as const, description: 'the path it had; or - to read moves from stdin, a line of JSON for each: {"from": "…", "to": "…"}' },
+    { name: 'to', type: 'string' as const, optional: true, description: 'the path it has now' },
+  ],
+  flags: [],
+  examples: ['moved-dashboard /archive/albums/Sommar_2020 /archive/albums/Sommaren_I_Exempelby'],
+  returns: 'dashboards, the paths of those that were changed.',
+};
+
+export default movedDashboard;

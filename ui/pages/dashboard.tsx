@@ -151,7 +151,6 @@ export default function DashboardPage() {
     ? [
       { label: editing ? 'Done' : 'Arrange', icon: editing ? 'check' : 'layout-grid', button: true, onClick: () => setEdit(editing ? '' : '1') },
       { label: 'Add card', icon: 'plus', onClick: addCard },
-      { label: 'Settings', icon: 'settings', onClick: () => openDialog(`/dashboards/settings?path=${encodeURIComponent(path)}`) },
       { label: 'Make a copy', icon: 'copy', onClick: () => void run(`dashboard-copy ${shq(path)} ${shq(`${name} (copy)`)}`) },
     ]
     : [];
@@ -165,7 +164,9 @@ export default function DashboardPage() {
         pattern={dashboard.color as HatPattern}
         flowContent
         actions={{
-          ...(dashboard.canEdit ? { access: path, trash: { path, name: dashboard.name, leaveTo: '/dashboards' } } : {}),
+          ...(dashboard.canEdit
+            ? { edit: () => openDialog(`/dashboards/settings?path=${encodeURIComponent(path)}`), trash: { path, name: dashboard.name, leaveTo: '/dashboards' } }
+            : {}),
           // Its wall on a screen, drawn there as whoever gave it.
           nearby: { path: wallRoute(name), title: dashboard.name, kind: 'Dashboard' },
           items: [

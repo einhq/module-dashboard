@@ -103,7 +103,7 @@ export type Dashboard = DashboardSummary & {
   problems: string[];
 };
 
-/** `renamed-dashboard`: the paths of the dashboards whose cards were set to a renamed home's new path. */
+/** `renamed-dashboard` and `moved-dashboard`: the paths of the dashboards whose cards were set to the new path of something moved. */
 export type DashboardsRenamed = { dashboards: string[] };
 
 /**

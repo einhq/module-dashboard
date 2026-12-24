@@ -1,10 +1,10 @@
 /**
- * What a renamed home changes on dashboards: the paths their cards are set to, alone and in a list,
- * on everyone's dashboards; text that only says such a path, a home of a longer name, and what a
- * file has that is no card are kept.
+ * What a renamed home, and any other node that is moved, changes on dashboards: the paths their cards
+ * are set to, alone and in a list, on everyone's dashboards; text that only says such a path, a home
+ * of a longer name, a path that still leads somewhere, and what a file has that is no card are kept.
  */
 import { assertEquals, assertStringIncludes } from '@std/assert';
-import { createTestContext, type ShellClient } from '@ein/testing';
+import { createTestContext, PATIENCE_MS, type ShellClient } from '@ein/testing';
 import type { Dashboard, DashboardsRenamed, ShownCard } from '@dashboard/api';
 
 const testCtx = createTestContext({ modules: ['dashboard'], boot: true });
@@ -82,6 +82,28 @@ Deno.test({ name: 'dashboards after a rename', sanitizeResources: false, sanitiz
       assertEquals(await admin.execJson<DashboardsRenamed>('renamed-dashboard user anna anna.berg'), { dashboards: [] });
       assertEquals((await bo.exec('renamed-dashboard group bergs family')).success, false);
       assertStringIncludes((await admin.exec('renamed-dashboard user anna')).error ?? '', 'the old name and the new one');
+    });
+
+    await t.step('an album that gets another path is followed by the cards that show it or a picture in it, whoever moved it', async () => {
+      await admin.execString('mkdir -p /shared/One/files /shared/One_More && echo a > /shared/One/files/a.jpg && chmod -R 777 /shared');
+      await bo.execString('dashboard-create Album --access private');
+      await add(bo, 'Album', 'demo.list', 'list=/shared/One/files/a.jpg', 'note=/shared/One');
+      await add(bo, 'Album', 'demo.folders', 'of=/shared/One,/shared/One_More');
+      await (await signIn('anna.berg')).execString('mv /shared/One /shared/Two');
+      for (const end = Date.now() + PATIENCE_MS; Date.now() < end;) {
+        if ((await withOf('Album'))[0]?.list !== '/shared/One/files/a.jpg') break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assertEquals(await withOf('Album'), [{ list: '/shared/Two/files/a.jpg', note: '/shared/One' }, { of: ['/shared/Two', '/shared/One_More'] }]);
+    });
+
+    await t.step('moved-dashboard follows a move by hand, leaves a path that leads somewhere, and is the administrator’s', async () => {
+      assertEquals(await admin.execJson<DashboardsRenamed>('moved-dashboard /shared/Two /shared/Three'), { dashboards: [] });
+      await admin.execString('mv /shared/Two /shared/Three');
+      await admin.execString('moved-dashboard /shared/Two /shared/Three');
+      assertEquals((await withOf('Album'))[1], { of: ['/shared/Three', '/shared/One_More'] });
+      assertEquals((await bo.exec('moved-dashboard /shared/Three /shared/Four')).success, false);
+      assertStringIncludes((await admin.exec('moved-dashboard /shared/Three')).error ?? '', 'the old path and the new one');
     });
   } finally {
     for (const client of clients) client.close();
